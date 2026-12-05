@@ -1,0 +1,10 @@
+{
+  "shader_compile_link": "pass",
+  "gl_errors": 0,
+  "normal_on_off_mean_difference": 1.1867886766975309,
+  "flat_vs_off_max_difference": 0,
+  "zero_vs_off_max_difference": 0,
+  "scroll_wrap_max_difference": 0,
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "capture_method": "headless EGL, original shaders, exported original C++ scene"
+}

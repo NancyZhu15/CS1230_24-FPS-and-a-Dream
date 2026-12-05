@@ -1,0 +1,14 @@
+<RCC>
+  <qresource prefix="/">
+    <file alias="resources/shaders/default.frag">/Users/nance/Desktop/proj6-nancyzhu15/resources/shaders/default.frag</file>
+    <file alias="resources/shaders/default.vert">/Users/nance/Desktop/proj6-nancyzhu15/resources/shaders/default.vert</file>
+    <file alias="resources/textures/brick_color.png">/Users/nance/Desktop/proj6-nancyzhu15/resources/textures/brick_color.png</file>
+    <file alias="resources/textures/brick_normal.png">/Users/nance/Desktop/proj6-nancyzhu15/resources/textures/brick_normal.png</file>
+    <file alias="resources/textures/pavement_color.png">/Users/nance/Desktop/proj6-nancyzhu15/resources/textures/pavement_color.png</file>
+    <file alias="resources/textures/pavement_normal.png">/Users/nance/Desktop/proj6-nancyzhu15/resources/textures/pavement_normal.png</file>
+    <file alias="resources/textures/sign_color.png">/Users/nance/Desktop/proj6-nancyzhu15/resources/textures/sign_color.png</file>
+    <file alias="resources/textures/flat_normal.png">/Users/nance/Desktop/proj6-nancyzhu15/resources/textures/flat_normal.png</file>
+    <file alias="resources/textures/sign_vertical.png">/Users/nance/Desktop/proj6-nancyzhu15/resources/textures/sign_vertical.png</file>
+  </qresource>
+</RCC>
+

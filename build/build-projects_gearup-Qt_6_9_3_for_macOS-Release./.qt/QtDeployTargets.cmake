@@ -1,0 +1,6 @@
+set(__QT_DEPLOY_TARGET_projects_gearup_FILE /Users/nance/Desktop/proj6-nancyzhu15/build/build-projects_gearup-Qt_6_9_3_for_macOS-Release./projects_gearup)
+set(__QT_DEPLOY_TARGET_projects_gearup_TYPE EXECUTABLE)
+set(__QT_DEPLOY_TARGET_StaticGLEW_FILE /Users/nance/Desktop/proj6-nancyzhu15/build/build-projects_gearup-Qt_6_9_3_for_macOS-Release./libStaticGLEW.a)
+set(__QT_DEPLOY_TARGET_StaticGLEW_TYPE STATIC_LIBRARY)
+set(__QT_DEPLOY_TARGET_gearup_math_tests_FILE /Users/nance/Desktop/proj6-nancyzhu15/build/build-projects_gearup-Qt_6_9_3_for_macOS-Release./gearup_math_tests)
+set(__QT_DEPLOY_TARGET_gearup_math_tests_TYPE EXECUTABLE)
