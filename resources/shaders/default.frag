@@ -1,6 +1,7 @@
 #version 330 core
 // recieve vertex shader outputs
 in vec3 worldPosition;
+in vec4 lightSpacePosition;
 in vec3 worldNormal;
 in vec2 textureUV;
 in vec3 worldTangent;
@@ -38,8 +39,13 @@ struct Light {
     float penumbra;
 };
 
-uniform int lightCount;
-uniform Light lights[8];
+uniform Light light;
+uniform bool ambientPass;
+uniform sampler2D shadowMap;
+uniform samplerCube pointShadowMap;
+uniform bool enableShadows;
+uniform float shadowBias;
+uniform float pointShadowFar;
 
 out vec4 fragColor;
 
@@ -77,15 +83,66 @@ float getSpotFalloff(Light light, vec3 toLight) {
 //Samples the color texture to get the brick, pavement, or advertisement color.
 //Optionally samples the normal map to change which direction that small part of the surface faces.
 //Runs your existing Phong lighting using the color and normal.
-//Adds emission so signs and windows appear self-lit.
+//The base pass adds ambient and emission once; each light pass adds shadowed Phong lighting.
 //Writes the result to fragColor.
+float calculateShadow(vec4 lightPosition, vec3 normal, vec3 directionToLight) {
+    if (lightPosition.w <= 0.00001) {
+            return 0.0;
+        }
+
+    vec3 shadowCoords = lightPosition.xyz / lightPosition.w;
+    shadowCoords = shadowCoords * 0.5 + 0.5;
+
+    if (shadowCoords.x < 0.0 || shadowCoords.x > 1.0 ||
+        shadowCoords.y < 0.0 || shadowCoords.y > 1.0 ||
+        shadowCoords.z < 0.0 || shadowCoords.z > 1.0) {
+        return 0.0;
+    }
+
+    float closestDepth = texture(shadowMap, shadowCoords.xy).r;
+    float currentDepth = shadowCoords.z;
+
+    float bias = max(2.0 * shadowBias * (1.0 - dot(normal, directionToLight)),shadowBias);
+
+    if (currentDepth - bias > closestDepth) {
+        return 1.0;
+    }
+
+    return 0.0;
+}
+
+float calculatePointShadow(vec3 position,vec3 lightPosition,vec3 normal,vec3 directionToLight) {
+    vec3 directionFromLight = position - lightPosition;
+    float currentDepth = length(directionFromLight) / pointShadowFar;
+
+    if (currentDepth <= 0.0 || currentDepth >= 1.0) {
+        return 0.0;
+    }
+
+    float closestDepth = texture(pointShadowMap,directionFromLight).r;
+
+    float bias = max(2.0 * shadowBias * (1.0 - dot(normal, directionToLight)),shadowBias);
+
+    if (currentDepth - bias > closestDepth) {
+        return 1.0;
+    }
+
+    return 0.0;
+}
+
 void main() {
 
     vec3 normal = normalize(worldNormal);
     vec2 uv = textureUV * textureRepeat + scrollOffset;
     vec3 texel = surface != 0 ? texture(colorMap, uv).rgb : vec3(1.0);
     vec3 materialDiffuse = diffuseColor * texel;
-    vec3 color = k_a * ambientColor * texel;
+    if (ambientPass) {
+        fragColor = vec4(k_a * ambientColor * texel + emission * texel, 1.0);
+        return;
+    }
+
+    fragColor = vec4(0.0);
+    vec3 color = vec3(0.0);
 
     if (normalMapping && (surface == 1 || surface == 2)) {
         // orthogonalize again after interpolation, including for scaled walls
@@ -98,38 +155,38 @@ void main() {
         normal = normalize(mat3(tangent, bitangent, normal) * normalize(mapped));
     }
 
-    for (int i = 0; i < lightCount; i++) {
+    { // One light per additive pass.
 
         vec3 toLight;
         float attenuation = 1.0;
 
-        if (lights[i].type == 0) {
+        if (light.type == 0) {
 
-            float directionLength = length(lights[i].direction); // directional lights travel opposite the direction toward the light
+            float directionLength = length(light.direction); // directional lights travel opposite the direction toward the light
 
             if (directionLength <= 0.0) {
 
-                continue;
+                return;
             }
-            toLight = -lights[i].direction / directionLength;
+            toLight = -light.direction / directionLength;
 
         } else {
 
-            vec3 offset = lights[i].position - worldPosition;
+            vec3 offset = light.position - worldPosition;
             float d = length(offset);
 
             if (d <= 0.0) {
-                continue;
+                return;
             }
 
             toLight = offset / d;
-            vec3 f = lights[i].attenuation; // point lights get weaker with distance
+            vec3 f = light.attenuation; // point lights get weaker with distance
             float denominator = f.x + f.y * d + f.z * d * d;
             attenuation = denominator > 0.0 ? min(1.0, 1.0 / denominator) : 1.0;
 
-            if (lights[i].type == 2) { // spotlights also fade based on their cone angle
+            if (light.type == 2) { // spotlights also fade based on their cone angle
 
-                attenuation *= getSpotFalloff(lights[i], toLight);
+                attenuation *= getSpotFalloff(light, toLight);
             }
         }
 
@@ -160,10 +217,22 @@ void main() {
 
         vec3 diffuseTerm = k_d * materialDiffuse * diffuse;
         vec3 specularTerm = k_s * specularColor * specular;
-        color += attenuation * lights[i].color * (diffuseTerm + specularTerm);
+        float visibility = 1.0;
+        if (enableShadows && diffuse > 0.0) {
+            // Normal maps change lighting, not the geometry stored in the shadow map.
+            vec3 shadowNormal = normalize(worldNormal);
+            if (light.type == 1) {
+                visibility = 1.0 - calculatePointShadow(
+                    worldPosition, light.position, shadowNormal, toLight
+                    );
+            } else {
+                visibility = 1.0 - calculateShadow(
+                    lightSpacePosition, shadowNormal, toLight
+                    );
+            }
+        }
+        color += visibility * attenuation * light.color * (diffuseTerm + specularTerm);
     }
 
-    // emission makes signs self-lit; bloom belongs to the group integration
-    color += emission * texel;
-    fragColor = vec4(color, 1.0);
+    fragColor = vec4(color, 0.0);
 }

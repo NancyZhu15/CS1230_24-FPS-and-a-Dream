@@ -96,13 +96,9 @@ private:
 
     RenderData m_renderData{}; // keep the loaded scene data
 
-    void uploadLights();
-
-    bool m_lightsDirty = true; // upload lights again ONLY when another scene is loaded not per frame
 
     GLint m_kdLocation = -1;
     GLint m_diffuseLocation = -1;
-    GLint m_lightCountLocation = -1;
 
     struct LightLocations { // cache each light's uniform locations
         GLint type = -1;
@@ -118,6 +114,59 @@ private:
     GLint m_specularLocation = -1;
     GLint m_shininessLocation = -1;
     GLint m_cameraPositionLocation = -1;
-    std::array<LightLocations, 8> m_lightLocations{};
+    LightLocations m_lightLocations{};
+
+    // Project 6: offscreen rendering, fog, and shadow resources.
+    glm::mat4 m_view = glm::mat4(1.f);
+    glm::mat4 m_proj = glm::mat4(1.f);
+    GLuint m_texture_shader = 0;
+    GLuint m_fullscreen_vbo = 0;
+    GLuint m_fullscreen_vao = 0;
+
+    GLuint m_fbo = 0;
+    GLuint m_fbo_texture = 0;
+
+    //proj6
+    GLuint m_depth_texture = 0;
+
+    GLuint m_shadow_fbo = 0;
+    GLuint m_shadow_texture = 0;
+    GLuint m_shadow_shader = 0;
+    glm::mat4 m_lightSpaceMatrix = glm::mat4(1.f);
+    bool m_hasShadowMap = false;
+    int m_shadow_size = 2048;
+
+    GLuint m_point_shadow_fbo = 0;
+    GLuint m_point_shadow_texture = 0;
+
+    int m_point_shadow_size = 1024;
+    float m_point_shadow_far = 50.f;
+    bool m_shadowIsPoint = false;
+
+    void makePointShadowFBO();
+    void renderPointShadowMap(const SceneLightData &light);
+
+    bool renderShadowMap(const SceneLightData &light);
+    void makeShadowFBO();
+
+    void drawScene();
+    void drawShadowScene();
+    void updateShadowBounds();
+    glm::vec3 m_shadow_center{0.f};
+    float m_shadow_radius = 1.f;
+    void uploadLightUniforms(const SceneLightData &light, bool useShadows);
+
+
+    int m_screen_width = 1;
+    int m_screen_height = 1;
+    int m_fbo_width = 1;
+    int m_fbo_height = 1;
+
+    void makeFBO();
+
+    void paintTexture(GLuint texture, bool enableFilter);
+
+    void uploadFrameUniforms();
+
 
 };

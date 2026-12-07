@@ -74,6 +74,39 @@ void MainWindow::initialize() {
     saveImage = new QPushButton();
     saveImage->setText(QStringLiteral("Save Image"));
 
+    //proj 6:
+    depthCheckBox = new QCheckBox();
+    depthCheckBox->setText(QStringLiteral("Show Depth"));
+    depthCheckBox->setChecked(settings.showDepth);
+
+    fogCheckBox = new QCheckBox();
+    fogCheckBox->setText(QStringLiteral("Enable Fog"));
+    fogCheckBox->setChecked(settings.enableFog);
+
+    fogStartBox = new QDoubleSpinBox();
+    fogStartBox->setPrefix(QStringLiteral("Fog start: "));
+    fogStartBox->setDecimals(1);
+    fogStartBox->setMinimum(0.0);
+    fogStartBox->setMaximum(settings.fogEnd - 0.1);
+    fogStartBox->setSingleStep(1.0);
+    fogStartBox->setValue(settings.fogStart);
+
+    fogEndBox = new QDoubleSpinBox();
+    fogEndBox->setPrefix(QStringLiteral("Fog end: "));
+    fogEndBox->setDecimals(1);
+    fogEndBox->setMinimum(settings.fogStart + 0.1f);
+    fogEndBox->setMaximum(1000.0);
+    fogEndBox->setSingleStep(1.0);
+    fogEndBox->setValue(settings.fogEnd);
+
+    shadowMapCheckBox = new QCheckBox();
+    shadowMapCheckBox->setText(QStringLiteral("Show Shadow Map"));
+    shadowMapCheckBox->setChecked(settings.showShadowMap);
+
+    shadowsCheckBox = new QCheckBox();
+    shadowsCheckBox->setText(QStringLiteral("Enable Shadows"));
+    shadowsCheckBox->setChecked(settings.enableShadows);
+
     // Creates the boxes containing the parameter sliders and number boxes
     QGroupBox *p1Layout = new QGroupBox(); // horizonal slider 1 alignment
     QHBoxLayout *l1 = new QHBoxLayout();
@@ -172,6 +205,17 @@ void MainWindow::initialize() {
     // vLayout->addWidget(filter1);
     // vLayout->addWidget(filter2);
 
+    //proj6
+    vLayout->addWidget(depthCheckBox);
+
+    vLayout->addWidget(fogCheckBox);
+    vLayout->addWidget(fogStartBox);
+    vLayout->addWidget(fogEndBox);
+    vLayout->addWidget(shadowMapCheckBox);
+
+    vLayout->addWidget(shadowsCheckBox);
+
+
     vLayout->addWidget(ec_label);
     auto cityButton = new QPushButton("Neon city");
     auto testButton = new QPushButton("Material test scene");
@@ -257,6 +301,10 @@ void MainWindow::finish() {
 }
 
 void MainWindow::connectUIElements() {
+    connectDepth();
+    connectFog();
+    connectShadowMap();
+    connectShadows();
     // From old Project 6
     //connectPerPixelFilter();
     //connectKernelBasedFilter();
@@ -405,4 +453,95 @@ void MainWindow::onValChangeFarBox(double newValue) {
 
 void MainWindow::captureTests(const QString &directory) {
     realtime->captureTests(directory);
+}
+
+
+void MainWindow::connectDepth() {
+    connect(
+        depthCheckBox,
+        &QCheckBox::toggled,
+        this,
+        &MainWindow::onDepthChanged
+        );
+}
+
+void MainWindow::onDepthChanged(bool checked) {
+    settings.showDepth = checked;
+    realtime->settingsChanged();
+}
+
+void MainWindow::connectFog() {
+    connect(
+        fogCheckBox,
+        &QCheckBox::toggled,
+        this,
+        &MainWindow::onFogChanged
+        );
+
+    connect(
+        fogEndBox,
+        static_cast<void(QDoubleSpinBox::*)(double)>(
+            &QDoubleSpinBox::valueChanged
+            ),
+        this,
+        &MainWindow::onFogEndChanged
+        );
+
+    connect(
+        fogStartBox,
+        static_cast<void(QDoubleSpinBox::*)(double)>(
+            &QDoubleSpinBox::valueChanged
+            ),
+        this,
+        &MainWindow::onFogStartChanged
+        );
+}
+
+void MainWindow::onFogChanged(bool checked) {
+    settings.enableFog = checked;
+    realtime->settingsChanged();
+}
+
+void MainWindow::onFogStartChanged(double newValue) {
+    settings.fogStart = static_cast<float>(newValue);
+
+    fogEndBox->setMinimum(newValue + 0.1);
+
+    realtime->settingsChanged();
+}
+
+void MainWindow::onFogEndChanged(double newValue) {
+    settings.fogEnd = static_cast<float>(newValue);
+
+    fogStartBox->setMaximum(newValue - 0.1);
+
+    realtime->settingsChanged();
+}
+
+void MainWindow::connectShadowMap() {
+    connect(
+        shadowMapCheckBox,
+        &QCheckBox::toggled,
+        this,
+        &MainWindow::onShadowMapChanged
+        );
+}
+
+void MainWindow::onShadowMapChanged(bool checked) {
+    settings.showShadowMap = checked;
+    realtime->settingsChanged();
+}
+
+void MainWindow::connectShadows() {
+    connect(
+        shadowsCheckBox,
+        &QCheckBox::toggled,
+        this,
+        &MainWindow::onShadowsChanged
+        );
+}
+
+void MainWindow::onShadowsChanged(bool checked) {
+    settings.enableShadows = checked;
+    realtime->settingsChanged();
 }

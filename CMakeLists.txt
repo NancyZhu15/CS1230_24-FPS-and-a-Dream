@@ -90,6 +90,10 @@ qt6_add_resources(${PROJECT_NAME} "Resources"
     FILES
         resources/shaders/default.frag
         resources/shaders/default.vert
+        resources/shaders/texture.vert
+        resources/shaders/texture.frag
+        resources/shaders/shadow.vert
+        resources/shaders/shadow.frag
         resources/textures/brick_color.png
         resources/textures/brick_normal.png
         resources/textures/pavement_color.png
