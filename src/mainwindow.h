@@ -51,6 +51,20 @@ private:
     QDoubleSpinBox *nearBox;
     QDoubleSpinBox *farBox;
 
+    //proj 6
+    QCheckBox *depthCheckBox;
+    QCheckBox *fogCheckBox;
+    QDoubleSpinBox *fogEndBox;
+    QDoubleSpinBox *fogStartBox;
+    QCheckBox *shadowMapCheckBox;
+    void connectFog();
+    void connectShadowMap();
+
+    QCheckBox *shadowsCheckBox;
+    void connectShadows();
+
+    void connectDepth();
+
 private slots:
     // From old Project 6
     // void onPerPixelFilter();
@@ -64,5 +78,14 @@ private slots:
     void onValChangeFarSlider(int newValue);
     void onValChangeNearBox(double newValue);
     void onValChangeFarBox(double newValue);
+
+    //proj 6
+    void onDepthChanged(bool checked);
+    void onFogChanged(bool checked);
+    void onFogEndChanged(double newValue);
+    void onFogStartChanged(double newValue);
+    void onShadowMapChanged(bool checked);
+
+    void onShadowsChanged(bool checked);
 
 };

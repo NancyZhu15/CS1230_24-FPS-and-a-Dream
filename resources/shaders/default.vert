@@ -13,10 +13,12 @@ layout(location = 4) in vec3 bitangent;
 uniform mat4 model;
 uniform mat4 view;
 uniform mat4 projection;
+uniform mat4 lightSpaceMatrix;
 uniform mat3 normalMatrix;
 
 //this is what goes to the fragment shader
 out vec3 worldPosition;
+out vec4 lightSpacePosition;
 out vec3 worldNormal;
 out vec2 textureUV;
 out vec3 worldTangent;
@@ -27,6 +29,7 @@ void main() {
     //transform the postitions
     vec4 world = model * vec4(position, 1.0);
     worldPosition = world.xyz;
+    lightSpacePosition = lightSpaceMatrix * world;
     worldNormal = normalMatrix * normal;
 
     //transform the surface directions

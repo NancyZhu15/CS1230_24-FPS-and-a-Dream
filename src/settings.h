@@ -2,6 +2,7 @@
 #define SETTINGS_H
 
 #include <string>
+#include <glm/glm.hpp>
 
 struct Settings {
     std::string sceneFilePath;
@@ -26,6 +27,18 @@ struct Settings {
     bool playPath = false;
     bool overheadPath = false;
     float pathSpeed = 1.f; // loops per thirty seconds; negative plays backward
+    // Project 6: depth, fog, and shadows.
+    bool showDepth = false;
+
+    bool enableFog = false;
+    float fogStart = 5.f;
+    float fogEnd = 30.f;
+    glm::vec3 fogColor = glm::vec3(0.12f, 0.12f, 0.18f);
+
+    bool showShadowMap = false;
+
+    bool enableShadows = false;
+    float shadowBias = 0.0005f;
 };
 
 
