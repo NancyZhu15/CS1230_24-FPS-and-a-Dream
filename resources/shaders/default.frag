@@ -47,7 +47,15 @@ uniform bool enableShadows;
 uniform float shadowBias;
 uniform float pointShadowFar;
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
+layout(location = 1) out vec4 brightColor;
+layout(location = 2) out vec4 gPosition;
+layout(location = 3) out vec4 gNormal;
+layout(location = 4) out vec4 gGeoNormal;
+layout(location = 5) out vec4 gAlbedo;
+layout(location = 6) out vec4 gSpecular;
+uniform bool geometryPass;
+const float glowBoost = 3.0;
 
 float getSpotFalloff(Light light, vec3 toLight) {
 
@@ -136,12 +144,31 @@ void main() {
     vec2 uv = textureUV * textureRepeat + scrollOffset;
     vec3 texel = surface != 0 ? texture(colorMap, uv).rgb : vec3(1.0);
     vec3 materialDiffuse = diffuseColor * texel;
+
+    if (normalMapping && (surface == 1 || surface == 2)) {
+            vec3 tangent = normalize(worldTangent - normal * dot(normal, worldTangent));
+            float handedness = dot(cross(normal, tangent), worldBitangent) < 0.0 ? -1.0 : 1.0;
+            vec3 bitangent = handedness * normalize(cross(normal, tangent));
+            vec3 mapped = (texture(normalMap, uv).rgb * 255.0 - 128.0) / 127.0;
+            mapped.xy *= normalStrength;
+            normal = normalize(mat3(tangent, bitangent, normal) * normalize(mapped));
+        }
+
     if (ambientPass) {
         fragColor = vec4(k_a * ambientColor * texel + emission * texel, 1.0);
+        brightColor = vec4(emission * texel * glowBoost, 1.0);
+        if (geometryPass) {
+                    gPosition = vec4(worldPosition, shininess);
+                    gNormal = vec4(normal, 1.0);
+                    gGeoNormal = vec4(normalize(worldNormal), 1.0);
+                    gAlbedo = vec4(materialDiffuse, 1.0);
+                    gSpecular = vec4(specularColor, 1.0);
+                }
         return;
     }
 
     fragColor = vec4(0.0);
+    brightColor = vec4(0.0);
     vec3 color = vec3(0.0);
 
     if (normalMapping && (surface == 1 || surface == 2)) {

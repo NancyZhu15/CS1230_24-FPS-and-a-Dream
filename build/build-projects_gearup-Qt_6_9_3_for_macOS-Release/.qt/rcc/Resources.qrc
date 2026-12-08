@@ -1,0 +1,20 @@
+<RCC>
+  <qresource prefix="/">
+    <file alias="resources/shaders/default.frag">/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/resources/shaders/default.frag</file>
+    <file alias="resources/shaders/default.vert">/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/resources/shaders/default.vert</file>
+    <file alias="resources/shaders/texture.vert">/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/resources/shaders/texture.vert</file>
+    <file alias="resources/shaders/texture.frag">/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/resources/shaders/texture.frag</file>
+    <file alias="resources/shaders/shadow.vert">/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/resources/shaders/shadow.vert</file>
+    <file alias="resources/shaders/shadow.frag">/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/resources/shaders/shadow.frag</file>
+    <file alias="resources/shaders/blur.frag">/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/resources/shaders/blur.frag</file>
+    <file alias="resources/shaders/lighting.frag">/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/resources/shaders/lighting.frag</file>
+    <file alias="resources/textures/brick_color.png">/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/resources/textures/brick_color.png</file>
+    <file alias="resources/textures/brick_normal.png">/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/resources/textures/brick_normal.png</file>
+    <file alias="resources/textures/pavement_color.png">/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/resources/textures/pavement_color.png</file>
+    <file alias="resources/textures/pavement_normal.png">/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/resources/textures/pavement_normal.png</file>
+    <file alias="resources/textures/sign_color.png">/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/resources/textures/sign_color.png</file>
+    <file alias="resources/textures/flat_normal.png">/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/resources/textures/flat_normal.png</file>
+    <file alias="resources/textures/sign_vertical.png">/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/resources/textures/sign_vertical.png</file>
+  </qresource>
+</RCC>
+

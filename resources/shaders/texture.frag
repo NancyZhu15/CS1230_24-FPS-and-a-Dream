@@ -24,6 +24,10 @@ uniform bool shadowIsPoint;
 
 uniform bool hasShadowMap;
 
+uniform sampler2D bloomTexture;
+uniform bool enableBloom;
+uniform float bloomStrength;
+
 out vec4 fragColor;
 
 void main()
@@ -98,4 +102,8 @@ void main()
     if (enableFilter) {
         fragColor.rgb = vec3(1.0) - fragColor.rgb;
     }
+
+    if (enableBloom) {
+            fragColor.rgb += texture(bloomTexture, fragUV).rgb * bloomStrength;
+        }
 }

@@ -1,0 +1,246 @@
+{
+	"archive" : {},
+	"artifacts" : 
+	[
+		{
+			"path" : "libStaticGLEW.a"
+		}
+	],
+	"backtrace" : 1,
+	"backtraceGraph" : 
+	{
+		"commands" : 
+		[
+			"add_library",
+			"add_compile_definitions",
+			"project",
+			"include_directories"
+		],
+		"files" : 
+		[
+			"CMakeLists.txt",
+			"build/build-projects_gearup-Qt_6_9_3_for_macOS-Debug/.qtcreator/cmake-helper/qtcreator-project.cmake"
+		],
+		"nodes" : 
+		[
+			{
+				"file" : 0
+			},
+			{
+				"command" : 0,
+				"file" : 0,
+				"line" : 73,
+				"parent" : 0
+			},
+			{
+				"command" : 2,
+				"file" : 0,
+				"line" : 4,
+				"parent" : 0
+			},
+			{
+				"file" : 1,
+				"parent" : 2
+			},
+			{
+				"command" : 1,
+				"file" : 1,
+				"line" : 82,
+				"parent" : 3
+			},
+			{
+				"command" : 3,
+				"file" : 0,
+				"line" : 24,
+				"parent" : 0
+			},
+			{
+				"command" : 3,
+				"file" : 0,
+				"line" : 76,
+				"parent" : 0
+			}
+		]
+	},
+	"compileGroups" : 
+	[
+		{
+			"compileCommandFragments" : 
+			[
+				{
+					"fragment" : "-Wno-deprecated-volatile -g -std=gnu++20 -arch arm64 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk -mmacosx-version-min=15.7 -fcolor-diagnostics"
+				}
+			],
+			"defines" : 
+			[
+				{
+					"backtrace" : 4,
+					"define" : "QT_QML_DEBUG"
+				}
+			],
+			"includes" : 
+			[
+				{
+					"path" : "/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/build/build-projects_gearup-Qt_6_9_3_for_macOS-Debug"
+				},
+				{
+					"path" : "/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream"
+				},
+				{
+					"backtrace" : 0,
+					"path" : "/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/build/build-projects_gearup-Qt_6_9_3_for_macOS-Debug/StaticGLEW_autogen/include"
+				},
+				{
+					"backtrace" : 5,
+					"path" : "/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/src"
+				},
+				{
+					"backtrace" : 6,
+					"path" : "/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/projects_gearup"
+				},
+				{
+					"backtrace" : 6,
+					"path" : "/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/PRIVATE"
+				},
+				{
+					"backtrace" : 6,
+					"path" : "/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/glew/include"
+				}
+			],
+			"language" : "CXX",
+			"languageStandard" : 
+			{
+				"backtraces" : 
+				[
+					1
+				],
+				"standard" : "20"
+			},
+			"sourceIndexes" : 
+			[
+				0
+			]
+		},
+		{
+			"compileCommandFragments" : 
+			[
+				{
+					"fragment" : "-g -arch arm64 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk -mmacosx-version-min=15.7 -fcolor-diagnostics"
+				}
+			],
+			"defines" : 
+			[
+				{
+					"backtrace" : 4,
+					"define" : "QT_QML_DEBUG"
+				}
+			],
+			"includes" : 
+			[
+				{
+					"path" : "/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/build/build-projects_gearup-Qt_6_9_3_for_macOS-Debug"
+				},
+				{
+					"path" : "/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream"
+				},
+				{
+					"backtrace" : 0,
+					"path" : "/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/build/build-projects_gearup-Qt_6_9_3_for_macOS-Debug/StaticGLEW_autogen/include"
+				},
+				{
+					"backtrace" : 5,
+					"path" : "/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/src"
+				},
+				{
+					"backtrace" : 6,
+					"path" : "/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/projects_gearup"
+				},
+				{
+					"backtrace" : 6,
+					"path" : "/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/PRIVATE"
+				},
+				{
+					"backtrace" : 6,
+					"path" : "/Users/annajin/Desktop/CS1230_24-FPS-and-a-Dream/glew/include"
+				}
+			],
+			"language" : "C",
+			"sourceIndexes" : 
+			[
+				1
+			]
+		}
+	],
+	"dependencies" : 
+	[
+		{
+			"id" : "StaticGLEW_autogen_timestamp_deps::@6890427a1f51a3e7e1df"
+		},
+		{
+			"backtrace" : 0,
+			"id" : "StaticGLEW_autogen::@6890427a1f51a3e7e1df"
+		}
+	],
+	"id" : "StaticGLEW::@6890427a1f51a3e7e1df",
+	"name" : "StaticGLEW",
+	"nameOnDisk" : "libStaticGLEW.a",
+	"paths" : 
+	{
+		"build" : ".",
+		"source" : "."
+	},
+	"sourceGroups" : 
+	[
+		{
+			"name" : "Source Files",
+			"sourceIndexes" : 
+			[
+				0,
+				1
+			]
+		},
+		{
+			"name" : "",
+			"sourceIndexes" : 
+			[
+				2
+			]
+		},
+		{
+			"name" : "CMake Rules",
+			"sourceIndexes" : 
+			[
+				3
+			]
+		}
+	],
+	"sources" : 
+	[
+		{
+			"backtrace" : 0,
+			"compileGroupIndex" : 0,
+			"isGenerated" : true,
+			"path" : "build/build-projects_gearup-Qt_6_9_3_for_macOS-Debug/StaticGLEW_autogen/mocs_compilation.cpp",
+			"sourceGroupIndex" : 0
+		},
+		{
+			"backtrace" : 1,
+			"compileGroupIndex" : 1,
+			"path" : "glew/src/glew.c",
+			"sourceGroupIndex" : 0
+		},
+		{
+			"backtrace" : 0,
+			"isGenerated" : true,
+			"path" : "build/build-projects_gearup-Qt_6_9_3_for_macOS-Debug/StaticGLEW_autogen/timestamp",
+			"sourceGroupIndex" : 1
+		},
+		{
+			"backtrace" : 0,
+			"isGenerated" : true,
+			"path" : "build/build-projects_gearup-Qt_6_9_3_for_macOS-Debug/StaticGLEW_autogen/timestamp.rule",
+			"sourceGroupIndex" : 2
+		}
+	],
+	"type" : "STATIC_LIBRARY"
+}

@@ -931,6 +931,17 @@ bool ScenefileReader::parsePrimitive(const QJsonObject &prim, SceneNode *node) {
         }
     }
 
+    if (prim.contains("emissive")) {
+        if (!prim["emissive"].isArray() || prim["emissive"].toArray().size() != 3) {
+            std::cout << "primitive emissive must be an array of size 3" << std::endl;
+            return false;
+        }
+        QJsonArray emissiveArray = prim["emissive"].toArray();
+        for (int i = 0; i < 3; i++) {
+            mat.cEmissive[i] = emissiveArray[i].toDouble();
+        }
+    }
+
     if (prim.contains("reflective")) {
         if (!prim["reflective"].isArray()) {
             std::cout << "primitive reflective must be of type array" << std::endl;

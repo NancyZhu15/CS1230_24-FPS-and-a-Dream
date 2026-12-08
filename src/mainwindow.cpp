@@ -107,6 +107,22 @@ void MainWindow::initialize() {
     shadowsCheckBox->setText(QStringLiteral("Enable Shadows"));
     shadowsCheckBox->setChecked(settings.enableShadows);
 
+    bloomCheckBox = new QCheckBox();
+    bloomCheckBox->setText(QStringLiteral("Bloom (neon glow)"));
+    bloomCheckBox->setChecked(settings.enableBloom);
+
+    bloomStrengthBox = new QDoubleSpinBox();
+    bloomStrengthBox->setPrefix(QStringLiteral("Bloom strength: "));
+    bloomStrengthBox->setDecimals(2);
+    bloomStrengthBox->setMinimum(0.0);
+    bloomStrengthBox->setMaximum(10.0);
+    bloomStrengthBox->setSingleStep(0.25);
+    bloomStrengthBox->setValue(settings.bloomStrength);
+
+    deferredCheckBox = new QCheckBox();
+    deferredCheckBox->setText(QStringLiteral("Deferred lighting"));
+    deferredCheckBox->setChecked(settings.enableDeferred);
+
     // Creates the boxes containing the parameter sliders and number boxes
     QGroupBox *p1Layout = new QGroupBox(); // horizonal slider 1 alignment
     QHBoxLayout *l1 = new QHBoxLayout();
@@ -215,6 +231,9 @@ void MainWindow::initialize() {
 
     vLayout->addWidget(shadowsCheckBox);
 
+    vLayout->addWidget(bloomCheckBox);
+    vLayout->addWidget(bloomStrengthBox);
+    vLayout->addWidget(deferredCheckBox);
 
     vLayout->addWidget(ec_label);
     auto cityButton = new QPushButton("Neon city");
@@ -305,6 +324,8 @@ void MainWindow::connectUIElements() {
     connectFog();
     connectShadowMap();
     connectShadows();
+    connectBloom();
+    connectDeferred();
     // From old Project 6
     //connectPerPixelFilter();
     //connectKernelBasedFilter();
@@ -543,5 +564,34 @@ void MainWindow::connectShadows() {
 
 void MainWindow::onShadowsChanged(bool checked) {
     settings.enableShadows = checked;
+    realtime->settingsChanged();
+}
+
+void MainWindow::connectBloom() {
+    connect(bloomCheckBox, &QCheckBox::toggled, this, &MainWindow::onBloomChanged);
+    connect(
+        bloomStrengthBox,
+        static_cast<void(QDoubleSpinBox::*)(double)>(&QDoubleSpinBox::valueChanged),
+        this,
+        &MainWindow::onBloomStrengthChanged
+        );
+}
+
+void MainWindow::onBloomChanged(bool checked) {
+    settings.enableBloom = checked;
+    realtime->settingsChanged();
+}
+
+void MainWindow::onBloomStrengthChanged(double newValue) {
+    settings.bloomStrength = static_cast<float>(newValue);
+    realtime->settingsChanged();
+}
+
+void MainWindow::connectDeferred() {
+    connect(deferredCheckBox, &QCheckBox::toggled, this, &MainWindow::onDeferredChanged);
+}
+
+void MainWindow::onDeferredChanged(bool checked) {
+    settings.enableDeferred = checked;
     realtime->settingsChanged();
 }

@@ -22,6 +22,20 @@
 #include <algorithm>
 #include <limits>
 
+static GLuint createColorTexture(int width, int height, GLint internalFormat, GLint filter) {
+    GLuint texture = 0;
+    glGenTextures(1, &texture);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, width, height, 0, GL_RGBA, GL_FLOAT, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    return texture;
+}
+
 // ================== Rendering the Scene!
 
 Realtime::Realtime(QWidget *parent): QOpenGLWidget(parent) {
@@ -88,6 +102,13 @@ void Realtime::finish() {
     m_point_shadow_texture = 0;
     m_point_shadow_fbo = 0;
 
+    glDeleteProgram(m_blur_shader);
+    glDeleteProgram(m_lighting_shader);
+    m_blur_shader = 0;
+    m_lighting_shader = 0;
+    deleteBloomTargets();
+    deleteGBuffer();
+
     this->doneCurrent();
 }
 
@@ -147,6 +168,20 @@ void Realtime::initializeGL() {
     glUniform1i(glGetUniformLocation(m_shader,"colorMap"),0);
     glUniform1i(glGetUniformLocation(m_shader,"normalMap"),1);
     glUseProgram(0);
+    m_blur_shader = ShaderLoader::createShaderProgram(":/resources/shaders/texture.vert", ":/resources/shaders/blur.frag");
+    m_lighting_shader = ShaderLoader::createShaderProgram(":/resources/shaders/texture.vert", ":/resources/shaders/lighting.frag");
+    glUseProgram(m_blur_shader);
+    glUniform1i(glGetUniformLocation(m_blur_shader, "image"), 0);
+    glUseProgram(m_lighting_shader);
+    glUniform1i(glGetUniformLocation(m_lighting_shader, "gPosition"), 0);
+    glUniform1i(glGetUniformLocation(m_lighting_shader, "gNormal"), 1);
+    glUniform1i(glGetUniformLocation(m_lighting_shader, "gGeoNormal"), 2);
+    glUniform1i(glGetUniformLocation(m_lighting_shader, "gAlbedo"), 3);
+    glUniform1i(glGetUniformLocation(m_lighting_shader, "gSpecular"), 4);
+    glUniform1i(glGetUniformLocation(m_lighting_shader, "shadowMap"), 5);
+    glUniform1i(glGetUniformLocation(m_lighting_shader, "pointShadowMap"), 6);
+    glUseProgram(0);
+
     m_textures.initialize();
     m_streetPath.setPoints(streetPath());
     m_overheadPath.setPoints(overheadPath());
@@ -188,6 +223,7 @@ void Realtime::initializeGL() {
     glUniform1i(glGetUniformLocation(m_texture_shader, "depthTexture"), 1);
     glUniform1i(glGetUniformLocation(m_texture_shader, "shadowMap"), 2);
     glUniform1i(glGetUniformLocation(m_texture_shader, "pointShadowMap"), 3);
+    glUniform1i(glGetUniformLocation(m_texture_shader, "bloomTexture"), 4);
     glUseProgram(0);
 
     std::vector<GLfloat> fullscreen_quad_data = {
@@ -235,6 +271,8 @@ void Realtime::initializeGL() {
     m_fbo_height = m_screen_height;
 
     makeFBO();
+    makeBloomTargets();
+    makeGBuffer();
     makeShadowFBO();
     makePointShadowFBO();
 
@@ -318,74 +356,26 @@ void Realtime::paintGL() {
     m_hasShadowMap = false;
     m_shadowIsPoint = false;
 
-    //ambient and camera depth
-    glBindFramebuffer(GL_FRAMEBUFFER, m_fbo);
-    glViewport(0, 0, m_fbo_width, m_fbo_height);
-
-    glDisable(GL_BLEND);
-    glEnable(GL_DEPTH_TEST);
-    glDepthFunc(GL_LESS);
-    glDepthMask(GL_TRUE);
-
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-    glUseProgram(m_shader);
-    uploadFrameUniforms();
-
-    glUniform1i(glGetUniformLocation(m_shader, "ambientPass"), 1);
-    glUniform1i(glGetUniformLocation(m_shader, "enableShadows"), 0);
-
-    drawScene();
-
-    //each light's contribution
-    for (const SceneLightData &light : m_renderData.lights) {
-        if (light.type != LightType::LIGHT_DIRECTIONAL &&
-            light.type != LightType::LIGHT_POINT && light.type != LightType::LIGHT_SPOT) {
-            continue;
-        }
-        bool shadowReady = false;
-
-        if (settings.enableShadows || settings.showShadowMap) {
-            shadowReady = renderShadowMap(light);
-        }
-
-        glBindFramebuffer(GL_FRAMEBUFFER, m_fbo);
-        glViewport(0, 0, m_fbo_width, m_fbo_height);
-
-        glEnable(GL_DEPTH_TEST);
-        glDepthFunc(GL_EQUAL);
-        glDepthMask(GL_FALSE);
-
-        glEnable(GL_BLEND);
-        glBlendEquation(GL_FUNC_ADD);
-        glBlendFuncSeparate(GL_ONE, GL_ONE, GL_ZERO, GL_ONE);
-
-        glUseProgram(m_shader);
-
-        glUniform1i(glGetUniformLocation(m_shader, "ambientPass"), 0);
-
-        uploadLightUniforms(
-            light,
-            settings.enableShadows && shadowReady
-            );
-
-        drawScene();
+    if (settings.enableDeferred) {
+        renderDeferred();
+    } else {
+        renderForward();
     }
 
-
     glUseProgram(0);
-
     glDisable(GL_BLEND);
     glDepthMask(GL_TRUE);
     glDepthFunc(GL_LESS);
-
     glActiveTexture(GL_TEXTURE3);
     glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
-
     glActiveTexture(GL_TEXTURE2);
     glBindTexture(GL_TEXTURE_2D, 0);
-
     glActiveTexture(GL_TEXTURE0);
+
+    m_bloom_result = 0;
+    if (settings.enableBloom) {
+        m_bloom_result = runBloomBlur();
+    }
 
     glBindFramebuffer(GL_FRAMEBUFFER, outputFBO);
     glViewport(
@@ -396,7 +386,6 @@ void Realtime::paintGL() {
         );
 
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
     glDisable(GL_DEPTH_TEST);
     paintTexture(m_fbo_texture, false);
     glEnable(GL_DEPTH_TEST);
@@ -412,6 +401,8 @@ void Realtime::resizeGL(int w, int h) {
     glDeleteTextures(1, &m_fbo_texture);
     glDeleteTextures(1, &m_depth_texture);
     glDeleteFramebuffers(1, &m_fbo);
+    deleteBloomTargets();
+    deleteGBuffer();
 
     m_screen_width = qMax(1, qRound(size().width() * m_devicePixelRatio));
     m_screen_height = qMax(1, qRound(size().height() * m_devicePixelRatio));
@@ -419,6 +410,8 @@ void Realtime::resizeGL(int w, int h) {
     m_fbo_height = m_screen_height;
 
     makeFBO();
+    makeBloomTargets();
+    makeGBuffer();
 
     glViewport(0, 0, m_screen_width, m_screen_height);
 
@@ -942,7 +935,25 @@ void Realtime::paintTexture(GLuint texture, bool enableFilter) {
     glActiveTexture(GL_TEXTURE2);
     glBindTexture(GL_TEXTURE_2D, m_shadow_texture);
 
+    bool bloomOn = settings.enableBloom && m_bloom_result != 0;
+
+    glUniform1i(
+        glGetUniformLocation(m_texture_shader, "enableBloom"),
+        bloomOn ? 1 : 0
+        );
+
+    glUniform1f(
+        glGetUniformLocation(m_texture_shader, "bloomStrength"),
+        settings.bloomStrength
+        );
+
+    glActiveTexture(GL_TEXTURE4);
+    glBindTexture(GL_TEXTURE_2D, bloomOn ? m_bloom_result : 0);
+
     glDrawArrays(GL_TRIANGLES, 0, 6);
+
+    glActiveTexture(GL_TEXTURE4);
+    glBindTexture(GL_TEXTURE_2D, 0);
 
     glActiveTexture(GL_TEXTURE3);
     glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
@@ -1460,4 +1471,260 @@ void Realtime::updateShadowBounds() {
     }
     m_shadow_center = hasShape ? (minimum + maximum) * 0.5f : glm::vec3(0.f);
     m_shadow_radius = hasShape ? glm::length(maximum - minimum) * 0.5f + 1.f : 1.f;
+}
+
+void Realtime::makeBloomTargets() {
+    GLint previousFBO = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previousFBO);
+    m_bright_texture = createColorTexture(m_fbo_width, m_fbo_height, GL_RGBA16F, GL_LINEAR);
+    glBindFramebuffer(GL_FRAMEBUFFER, m_fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, m_bright_texture, 0);
+    GLenum sceneBuffers[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+    glDrawBuffers(2, sceneBuffers);
+
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        std::cerr << "error: scene framebuffer (w glow output) is not complete" << std::endl;
+    }
+
+    m_blur_width = std::max(1, m_fbo_width / 2);
+    m_blur_height = std::max(1, m_fbo_height / 2);
+
+    for (int i = 0; i < 2; i++) {
+        m_blur_texture[i] = createColorTexture(m_blur_width, m_blur_height, GL_RGBA16F, GL_LINEAR);
+        glGenFramebuffers(1, &m_blur_fbo[i]);
+        glBindFramebuffer(GL_FRAMEBUFFER, m_blur_fbo[i]);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_blur_texture[i], 0);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+            std::cerr << "error: blur framebuffer is not complete" << std::endl;
+        }
+    }
+
+    glBindFramebuffer(GL_FRAMEBUFFER, previousFBO);
+}
+
+void Realtime::deleteBloomTargets() {
+    glDeleteTextures(1, &m_bright_texture);
+    glDeleteTextures(2, m_blur_texture);
+    glDeleteFramebuffers(2, m_blur_fbo);
+
+    m_bright_texture = 0;
+    m_blur_texture[0] = 0;
+    m_blur_texture[1] = 0;
+    m_blur_fbo[0] = 0;
+    m_blur_fbo[1] = 0;
+}
+
+GLuint Realtime::runBloomBlur() {
+    glViewport(0, 0, m_blur_width, m_blur_height);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_BLEND);
+    glUseProgram(m_blur_shader);
+    glBindVertexArray(m_fullscreen_vao);
+    glActiveTexture(GL_TEXTURE0);
+
+    GLint horizontalLocation = glGetUniformLocation(m_blur_shader, "horizontal");
+    GLuint source = m_bright_texture;
+    int target = 0;
+    bool horizontal = true;
+
+    for (int pass = 0; pass < 10; pass++) {
+        glBindFramebuffer(GL_FRAMEBUFFER, m_blur_fbo[target]);
+        glUniform1i(horizontalLocation, horizontal ? 1 : 0);
+        glBindTexture(GL_TEXTURE_2D, source);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        source = m_blur_texture[target];
+        target = 1 - target;
+        horizontal = !horizontal;
+    }
+
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glBindVertexArray(0);
+    glUseProgram(0);
+
+    return source;
+}
+
+void Realtime::makeGBuffer() {
+    GLint previousFBO = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previousFBO);
+
+    m_gbuffer_texture[0] = createColorTexture(m_fbo_width, m_fbo_height, GL_RGBA32F, GL_NEAREST);
+    for (int i = 1; i < 5; i++) {
+        m_gbuffer_texture[i] = createColorTexture(m_fbo_width, m_fbo_height, GL_RGBA16F, GL_NEAREST);
+    }
+
+    glGenFramebuffers(1, &m_gbuffer_fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, m_gbuffer_fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_fbo_texture, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, m_bright_texture, 0);
+    for (int i = 0; i < 5; i++) {
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT2 + i, GL_TEXTURE_2D, m_gbuffer_texture[i], 0);
+    }
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, m_depth_texture, 0);
+
+    GLenum buffers[7] = {
+        GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1, GL_COLOR_ATTACHMENT2, GL_COLOR_ATTACHMENT3,
+        GL_COLOR_ATTACHMENT4, GL_COLOR_ATTACHMENT5, GL_COLOR_ATTACHMENT6
+    };
+    glDrawBuffers(7, buffers);
+
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        std::cerr << "error: G-buffer framebuffer is not complete" << std::endl;
+    }
+
+    glBindFramebuffer(GL_FRAMEBUFFER, previousFBO);
+}
+
+void Realtime::deleteGBuffer() {
+    glDeleteTextures(5, m_gbuffer_texture);
+    glDeleteFramebuffers(1, &m_gbuffer_fbo);
+
+    for (int i = 0; i < 5; i++) {
+        m_gbuffer_texture[i] = 0;
+    }
+    m_gbuffer_fbo = 0;
+}
+
+void Realtime::renderForward() {
+    glBindFramebuffer(GL_FRAMEBUFFER, m_fbo);
+    glViewport(0, 0, m_fbo_width, m_fbo_height);
+    glDisable(GL_BLEND);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    glDepthMask(GL_TRUE);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glUseProgram(m_shader);
+    uploadFrameUniforms();
+    glUniform1i(glGetUniformLocation(m_shader, "geometryPass"), 0);
+    glUniform1i(glGetUniformLocation(m_shader, "ambientPass"), 1);
+    glUniform1i(glGetUniformLocation(m_shader, "enableShadows"), 0);
+
+    drawScene();
+
+    for (const SceneLightData &light : m_renderData.lights) {
+        if (light.type != LightType::LIGHT_DIRECTIONAL &&
+            light.type != LightType::LIGHT_POINT && light.type != LightType::LIGHT_SPOT) {
+            continue;
+        }
+        bool shadowReady = false;
+
+        if (settings.enableShadows || settings.showShadowMap) {
+            shadowReady = renderShadowMap(light);
+        }
+
+        glBindFramebuffer(GL_FRAMEBUFFER, m_fbo);
+        glViewport(0, 0, m_fbo_width, m_fbo_height);
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_EQUAL);
+        glDepthMask(GL_FALSE);
+        glEnable(GL_BLEND);
+        glBlendEquation(GL_FUNC_ADD);
+        glBlendFuncSeparate(GL_ONE, GL_ONE, GL_ZERO, GL_ONE);
+        glUseProgram(m_shader);
+        glUniform1i(glGetUniformLocation(m_shader, "ambientPass"), 0);
+
+        uploadLightUniforms(
+            light,
+            settings.enableShadows && shadowReady
+            );
+
+        drawScene();
+    }
+}
+
+void Realtime::renderDeferred() {
+    glBindFramebuffer(GL_FRAMEBUFFER, m_gbuffer_fbo);
+    glViewport(0, 0, m_fbo_width, m_fbo_height);
+    glDisable(GL_BLEND);
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    glDepthMask(GL_TRUE);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+    float zero[4] = {0.f, 0.f, 0.f, 0.f};
+    for (int i = 2; i < 7; i++) {
+        glClearBufferfv(GL_COLOR, i, zero);
+    }
+
+    glUseProgram(m_shader);
+    uploadFrameUniforms();
+    glUniform1i(glGetUniformLocation(m_shader, "geometryPass"), 1);
+    glUniform1i(glGetUniformLocation(m_shader, "ambientPass"), 1);
+    glUniform1i(glGetUniformLocation(m_shader, "enableShadows"), 0);
+    drawScene();
+    glUseProgram(m_shader);
+    glUniform1i(glGetUniformLocation(m_shader, "geometryPass"), 0);
+    glUseProgram(0);
+
+    for (const SceneLightData &light : m_renderData.lights) {
+        if (light.type != LightType::LIGHT_DIRECTIONAL &&
+            light.type != LightType::LIGHT_POINT && light.type != LightType::LIGHT_SPOT) {
+            continue;
+        }
+        bool shadowReady = false;
+
+        if (settings.enableShadows || settings.showShadowMap) {
+            shadowReady = renderShadowMap(light);
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, m_fbo);
+        glViewport(0, 0, m_fbo_width, m_fbo_height);
+        glDisable(GL_DEPTH_TEST);
+        glDepthMask(GL_FALSE);
+        glEnable(GL_BLEND);
+        glBlendEquation(GL_FUNC_ADD);
+        glBlendFuncSeparate(GL_ONE, GL_ONE, GL_ZERO, GL_ONE);
+        glUseProgram(m_lighting_shader);
+        uploadDeferredLight(light, settings.enableShadows && shadowReady);
+
+        for (int i = 0; i < 5; i++) {
+            glActiveTexture(GL_TEXTURE0 + i);
+            glBindTexture(GL_TEXTURE_2D, m_gbuffer_texture[i]);
+        }
+        glActiveTexture(GL_TEXTURE5);
+        glBindTexture(GL_TEXTURE_2D, m_shadow_texture);
+        glActiveTexture(GL_TEXTURE6);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, m_point_shadow_texture);
+
+        glBindVertexArray(m_fullscreen_vao);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        glBindVertexArray(0);
+    }
+        glActiveTexture(GL_TEXTURE6);
+    glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
+    for (int i = 5; i >= 0; i--) {
+        glActiveTexture(GL_TEXTURE0 + i);
+        glBindTexture(GL_TEXTURE_2D, 0);
+    }
+    glUseProgram(0);
+}
+
+void Realtime::uploadDeferredLight(const SceneLightData &light, bool useShadows) {
+    int type = 1;
+    if (light.type == LightType::LIGHT_DIRECTIONAL) {
+        type = 0;
+    }
+    if (light.type == LightType::LIGHT_SPOT) {
+        type = 2;
+    }
+
+    GLuint p = m_lighting_shader;
+
+    glUniform1i(glGetUniformLocation(p, "light.type"), type);
+    glUniform3f(glGetUniformLocation(p, "light.color"), light.color.r, light.color.g, light.color.b);
+    glUniform3f(glGetUniformLocation(p, "light.position"), light.pos.x, light.pos.y, light.pos.z);
+    glUniform3f(glGetUniformLocation(p, "light.direction"), light.dir.x, light.dir.y, light.dir.z);
+    glUniform3f(glGetUniformLocation(p, "light.attenuation"), light.function.x, light.function.y, light.function.z);
+    glUniform1f(glGetUniformLocation(p, "light.angle"), light.angle);
+    glUniform1f(glGetUniformLocation(p, "light.penumbra"), light.penumbra);
+
+    glUniform1f(glGetUniformLocation(p, "k_d"), m_renderData.globalData.kd);
+    glUniform1f(glGetUniformLocation(p, "k_s"), m_renderData.globalData.ks);
+
+    glm::vec3 cameraPosition(m_camera->getInverseViewMatrix()[3]);
+    glUniform3f(glGetUniformLocation(p, "cameraPosition"), cameraPosition.x, cameraPosition.y, cameraPosition.z);
+
+    glUniformMatrix4fv(glGetUniformLocation(p, "lightSpaceMatrix"), 1, GL_FALSE, &m_lightSpaceMatrix[0][0]);
+    glUniform1i(glGetUniformLocation(p, "enableShadows"), useShadows ? 1 : 0);
+    glUniform1f(glGetUniformLocation(p, "shadowBias"), settings.shadowBias);
+    glUniform1f(glGetUniformLocation(p, "pointShadowFar"), m_point_shadow_far);
 }

@@ -168,5 +168,24 @@ private:
 
     void uploadFrameUniforms();
 
+    void makeBloomTargets();
+    void deleteBloomTargets();
+    GLuint runBloomBlur();
+    void makeGBuffer();
+    void deleteGBuffer();
+    void renderForward();
+    void renderDeferred();
+    void uploadDeferredLight(const SceneLightData &light, bool useShadows);
+    GLuint m_bright_texture = 0;
+    GLuint m_blur_shader = 0;
+    GLuint m_blur_fbo[2] = {0, 0};
+    GLuint m_blur_texture[2] = {0, 0};
+    int m_blur_width = 1;
+    int m_blur_height = 1;
+    GLuint m_bloom_result = 0;
+    GLuint m_lighting_shader = 0;
+    GLuint m_gbuffer_fbo = 0;
+    GLuint m_gbuffer_texture[5] = {0, 0, 0, 0, 0};
+
 
 };

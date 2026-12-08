@@ -39,6 +39,10 @@ struct Settings {
 
     bool enableShadows = false;
     float shadowBias = 0.0005f;
+
+    bool enableBloom = false;
+    float bloomStrength = 1.5f;
+    bool enableDeferred = false;
 };
 
 

@@ -65,6 +65,12 @@ private:
 
     void connectDepth();
 
+    QCheckBox *bloomCheckBox;
+    QDoubleSpinBox *bloomStrengthBox;
+    QCheckBox *deferredCheckBox;
+    void connectBloom();
+    void connectDeferred();
+
 private slots:
     // From old Project 6
     // void onPerPixelFilter();
@@ -88,4 +94,7 @@ private slots:
 
     void onShadowsChanged(bool checked);
 
+    void onBloomChanged(bool checked);
+    void onBloomStrengthChanged(double newValue);
+    void onDeferredChanged(bool checked);
 };

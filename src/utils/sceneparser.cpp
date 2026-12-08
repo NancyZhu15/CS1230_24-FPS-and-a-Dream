@@ -40,6 +40,8 @@ void traverseSceneGraph(SceneNode* node,glm::mat4 parentCTM,RenderData& renderDa
 
         shapeData.ctm = currentCTM; // Store the complete transformation from object space to world space.
 
+        shapeData.emission = glm::vec3(primitive->material.cEmissive);
+
         renderData.shapes.push_back(shapeData);
     }
 
