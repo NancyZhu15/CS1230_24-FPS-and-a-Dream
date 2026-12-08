@@ -43,6 +43,12 @@ struct Settings {
     bool enableBloom = false;
     float bloomStrength = 1.5f;
     bool enableDeferred = false;
+
+    bool outlines = false;
+    bool retro = false;
+    bool colorGrading = false;
+    int lutIndex = 0;
+    float gradeIntensity = 1.f;
 };
 
 

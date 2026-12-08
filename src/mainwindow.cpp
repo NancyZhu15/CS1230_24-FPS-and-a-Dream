@@ -9,6 +9,7 @@
 #include <QGroupBox>
 #include <iostream>
 #include <QScrollArea>
+#include <QComboBox>
 
 void MainWindow::initialize() {
     realtime = new Realtime;
@@ -234,6 +235,27 @@ void MainWindow::initialize() {
     vLayout->addWidget(bloomCheckBox);
     vLayout->addWidget(bloomStrengthBox);
     vLayout->addWidget(deferredCheckBox);
+
+    vLayout->addWidget(new QLabel("Post-processing"));
+    auto outlinesToggle = new QCheckBox("Depth outlines");
+    auto retroToggle = new QCheckBox("Pixelate + dither");
+    auto gradingToggle = new QCheckBox("Color grading (LUT)");
+    auto lutBox = new QComboBox();
+    lutBox->addItems({"Identity", "Invert", "Grayscale", "Cyberpunk Neon"});
+    auto intensity = new QSlider(Qt::Horizontal);
+    intensity->setRange(0, 100);
+    intensity->setValue(100);
+    vLayout->addWidget(outlinesToggle);
+    vLayout->addWidget(retroToggle);
+    vLayout->addWidget(gradingToggle);
+    vLayout->addWidget(lutBox);
+    vLayout->addWidget(new QLabel("Grading intensity"));
+    vLayout->addWidget(intensity);
+    connect(outlinesToggle, &QCheckBox::toggled, this, [](bool v) { settings.outlines = v; });
+    connect(retroToggle, &QCheckBox::toggled, this, [](bool v) { settings.retro = v; });
+    connect(gradingToggle, &QCheckBox::toggled, this, [](bool v) { settings.colorGrading = v; });
+    connect(lutBox, &QComboBox::currentIndexChanged, this, [](int i) { settings.lutIndex = i; });
+    connect(intensity, &QSlider::valueChanged, this, [](int v) { settings.gradeIntensity = v / 100.f; });
 
     vLayout->addWidget(ec_label);
     auto cityButton = new QPushButton("Neon city");

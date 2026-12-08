@@ -187,5 +187,15 @@ private:
     GLuint m_gbuffer_fbo = 0;
     GLuint m_gbuffer_texture[5] = {0, 0, 0, 0, 0};
 
-
+    void makePostTargets();
+    void deletePostTargets();
+    void drawFullscreenPass(GLuint shader, GLuint input);
+    GLuint loadLUT(const QString &path);
+    static constexpr const char *LUT_FILES[] = {"identity", "invert", "grayscale", "cyberpunk_neon"};
+    GLuint m_post_fbo[2] = {0, 0};
+    GLuint m_post_texture[2] = {0, 0};
+    GLuint m_outline_shader = 0;
+    GLuint m_retro_shader = 0;
+    GLuint m_grade_shader = 0;
+    std::vector<GLuint> m_luts;
 };

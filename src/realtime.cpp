@@ -109,6 +109,12 @@ void Realtime::finish() {
     deleteBloomTargets();
     deleteGBuffer();
 
+    deletePostTargets();
+    glDeleteProgram(m_outline_shader);
+    glDeleteProgram(m_retro_shader);
+    glDeleteProgram(m_grade_shader);
+    glDeleteTextures(GLsizei(m_luts.size()), m_luts.data());
+
     this->doneCurrent();
 }
 
@@ -225,6 +231,19 @@ void Realtime::initializeGL() {
     glUniform1i(glGetUniformLocation(m_texture_shader, "pointShadowMap"), 3);
     glUniform1i(glGetUniformLocation(m_texture_shader, "bloomTexture"), 4);
     glUseProgram(0);
+
+    m_outline_shader = ShaderLoader::createShaderProgram(":/resources/shaders/texture.vert", ":/resources/shaders/stylize.frag");
+    m_retro_shader = ShaderLoader::createShaderProgram(":/resources/shaders/texture.vert", ":/resources/shaders/retro.frag");
+    m_grade_shader = ShaderLoader::createShaderProgram(":/resources/shaders/texture.vert", ":/resources/shaders/colorgrade.frag");
+
+    glUseProgram(m_outline_shader);
+    glUniform1i(glGetUniformLocation(m_outline_shader, "depthTex"), 1);
+    glUseProgram(m_grade_shader);
+    glUniform1i(glGetUniformLocation(m_grade_shader, "lut"), 5);
+    glUseProgram(0);
+    for (const char *name : LUT_FILES) {
+        m_luts.push_back(loadLUT(QString(":/resources/luts/%1.png").arg(name)));
+    }
 
     std::vector<GLfloat> fullscreen_quad_data = {
         // Position          // UV
@@ -377,17 +396,56 @@ void Realtime::paintGL() {
         m_bloom_result = runBloomBlur();
     }
 
-    glBindFramebuffer(GL_FRAMEBUFFER, outputFBO);
-    glViewport(
-        outputViewport[0],
-        outputViewport[1],
-        outputViewport[2],
-        outputViewport[3]
-        );
-
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glDisable(GL_DEPTH_TEST);
-    paintTexture(m_fbo_texture, false);
+    int next = 0;
+    auto bindOutput = [&](bool toScreen) {
+        if (toScreen) {
+            glBindFramebuffer(GL_FRAMEBUFFER, outputFBO);
+            glViewport(outputViewport[0], outputViewport[1], outputViewport[2], outputViewport[3]);
+        } else {
+            glBindFramebuffer(GL_FRAMEBUFFER, m_post_fbo[next]);
+            glViewport(0, 0, m_fbo_width, m_fbo_height);
+        }
+    };
+
+    // depth outlines
+    GLuint sceneImage = m_fbo_texture;
+    if (settings.outlines) {
+        bindOutput(false);
+        glUseProgram(m_outline_shader);
+        glUniform1f(glGetUniformLocation(m_outline_shader, "nearPlane"), settings.nearPlane);
+        glUniform1f(glGetUniformLocation(m_outline_shader, "farPlane"), settings.farPlane);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, m_depth_texture);
+        drawFullscreenPass(m_outline_shader, sceneImage);
+        sceneImage = m_post_texture[next];
+        next = 1 - next;
+    }
+
+    // effects after composite
+    std::vector<GLuint> after;
+    if (settings.retro) after.push_back(m_retro_shader);
+    if (settings.colorGrading && !m_luts.empty()) {
+        glUseProgram(m_grade_shader);
+        glUniform1f(glGetUniformLocation(m_grade_shader, "intensity"), settings.gradeIntensity);
+        glActiveTexture(GL_TEXTURE5);
+        glBindTexture(GL_TEXTURE_3D, m_luts[settings.lutIndex]);
+        after.push_back(m_grade_shader);
+    }
+
+    bindOutput(after.empty());
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    paintTexture(sceneImage, false);
+
+    for (size_t i = 0; i < after.size(); i++) {
+        GLuint input = m_post_texture[next];
+        next = 1 - next;
+        bindOutput(i + 1 == after.size());
+        drawFullscreenPass(after[i], input);
+    }
+    glActiveTexture(GL_TEXTURE5);
+    glBindTexture(GL_TEXTURE_3D, 0);
+    glActiveTexture(GL_TEXTURE0);
     glEnable(GL_DEPTH_TEST);
 }
 
@@ -403,6 +461,7 @@ void Realtime::resizeGL(int w, int h) {
     glDeleteFramebuffers(1, &m_fbo);
     deleteBloomTargets();
     deleteGBuffer();
+    deletePostTargets();
 
     m_screen_width = qMax(1, qRound(size().width() * m_devicePixelRatio));
     m_screen_height = qMax(1, qRound(size().height() * m_devicePixelRatio));
@@ -412,6 +471,7 @@ void Realtime::resizeGL(int w, int h) {
     makeFBO();
     makeBloomTargets();
     makeGBuffer();
+    makePostTargets();
 
     glViewport(0, 0, m_screen_width, m_screen_height);
 
@@ -970,7 +1030,15 @@ void Realtime::paintTexture(GLuint texture, bool enableFilter) {
     glUseProgram(0);
 }
 
-
+void Realtime::drawFullscreenPass(GLuint shader, GLuint input) {
+    glUseProgram(shader);
+    glBindVertexArray(m_fullscreen_vao);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, input);
+    glDrawArrays(GL_TRIANGLES, 0, 6);
+    glBindVertexArray(0);
+    glUseProgram(0);
+}
 
 void Realtime::makeFBO(){
     GLint previousFBO = 0;
@@ -1583,6 +1651,46 @@ void Realtime::deleteGBuffer() {
         m_gbuffer_texture[i] = 0;
     }
     m_gbuffer_fbo = 0;
+}
+
+void Realtime::makePostTargets() {
+    GLint previousFBO = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previousFBO);
+    for (int i = 0; i < 2; i++) {
+        m_post_texture[i] = createColorTexture(m_fbo_width, m_fbo_height, GL_RGBA16F, GL_NEAREST);
+        glGenFramebuffers(1, &m_post_fbo[i]);
+        glBindFramebuffer(GL_FRAMEBUFFER, m_post_fbo[i]);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_post_texture[i], 0);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, previousFBO);
+}
+
+void Realtime::deletePostTargets() {
+    glDeleteTextures(2, m_post_texture);
+    glDeleteFramebuffers(2, m_post_fbo);
+    m_post_texture[0] = m_post_texture[1] = 0;
+    m_post_fbo[0] = m_post_fbo[1] = 0;
+}
+
+GLuint Realtime::loadLUT(const QString &path) {
+    QImage img = QImage(path).convertToFormat(QImage::Format_RGBA8888).mirrored();
+    int n = img.height();
+    std::vector<uchar> data(size_t(n) * n * n * 4);
+
+    for (int b = 0; b < n; b++) { // blue slice
+        for (int g = 0; g < n; g++) { // green row
+            const uchar *row = img.constScanLine(g);
+            std::memcpy(&data[size_t((b * n + g) * n) * 4], row + b * n * 4, n * 4); // red
+        }
+    }
+    GLuint tex;
+    glGenTextures(1, &tex);
+    glBindTexture(GL_TEXTURE_3D, tex);
+    glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA8, n, n, n, 0, GL_RGBA, GL_UNSIGNED_BYTE, data.data());
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glBindTexture(GL_TEXTURE_3D, 0);
+    return tex;
 }
 
 void Realtime::renderForward() {
